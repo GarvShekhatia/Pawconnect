@@ -47,6 +47,23 @@ describe('GET /api/v1/health', () => {
     expect(res.body.aiService.detail).toContain('ECONNREFUSED');
   });
 
+  it('supports Cloudinary storage health check when STORAGE_PROVIDER=cloudinary', async () => {
+    const healthService = createHealthService({
+      getPostgisVersion: async () => '3.4',
+      storageProvider: 'cloudinary',
+      checkCloudinary: async () => ({ status: 'ok' }),
+      fetchAiHealth: async () => ({ status: 'UP' }),
+    });
+
+    const app = createApp({ healthService });
+    const res = await request(app).get('/api/v1/health');
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('UP');
+    expect(res.body.storage.status).toBe('UP');
+    expect(res.body.storage.metadata.provider).toBe('cloudinary');
+  });
+
   it('returns structured 404 JSON for unknown routes', async () => {
     const app = createApp();
     const res = await request(app).get('/api/v1/does-not-exist');

@@ -3,6 +3,7 @@ import { fetchAiHealth } from '../config/aiClient.js';
 import { env } from '../config/env.js';
 import { s3Client } from '../config/storage.js';
 import { getPostgisVersion } from '../repositories/healthRepository.js';
+import { pingCloudinaryStorage } from '../utils/storageService.js';
 
 function up(detail, metadata = {}) {
   return { status: 'UP', detail, metadata };
@@ -14,9 +15,11 @@ function down(detail) {
 
 export function createHealthService(deps = {}) {
   const getDbVersion = deps.getPostgisVersion || getPostgisVersion;
+  const storageProvider = deps.storageProvider || env.storage.provider;
   const checkBucket =
     deps.checkBucket ||
     ((bucket) => s3Client.send(new HeadBucketCommand({ Bucket: bucket })));
+  const checkCloudinary = deps.checkCloudinary || pingCloudinaryStorage;
   const getAiStatus = deps.fetchAiHealth || fetchAiHealth;
   const bucketName = deps.bucket || env.storage.bucket;
 
@@ -31,8 +34,15 @@ export function createHealthService(deps = {}) {
 
   async function checkStorage() {
     try {
+      if (storageProvider === 'cloudinary') {
+        await checkCloudinary();
+        return up('Cloudinary storage reachable', {
+          provider: 'cloudinary',
+          cloudName: env.storage.cloudinary?.cloudName || null,
+        });
+      }
       await checkBucket(bucketName);
-      return up('MinIO bucket reachable', { bucket: bucketName });
+      return up('MinIO bucket reachable', { provider: 'minio', bucket: bucketName });
     } catch (err) {
       return down(`Object storage unavailable: ${err.message}`);
     }

@@ -22,6 +22,7 @@ import { createVolunteerRouter } from './routes/volunteerRoutes.js';
 
 export function createApp(deps = {}) {
   const app = express();
+  app.set('trust proxy', 1);
 
   app.use(
     helmet({

@@ -4,7 +4,7 @@ import { env } from '../config/env.js';
 import { s3Client } from '../config/storage.js';
 import { AppError } from '../middleware/errorHandler.js';
 
-const ALLOWED_FOLDERS = new Set(['animals', 'rescues', 'avatars', 'medical', 'orgs']);
+const ALLOWED_FOLDERS = new Set(['animals', 'lost-found', 'rescues', 'avatars', 'medical', 'orgs']);
 const OWNER_REGEX = /^[a-zA-Z0-9_-]{1,80}$/;
 const FILE_REGEX = /^[a-zA-Z0-9._-]{1,160}$/;
 

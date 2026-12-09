@@ -61,7 +61,7 @@ async function main() {
     }
 
     const rowsRes = await pool.query(
-      `SELECT ai.id AS image_id, ai.animal_id, ai.object_key
+      `SELECT ai.id AS image_id, ai.animal_id, ai.object_key, ai.image_url
        FROM animal_images ai
        WHERE $1::boolean = TRUE
           OR NOT EXISTS (
@@ -79,14 +79,25 @@ async function main() {
 
     for (const row of rowsRes.rows) {
       try {
-        const obj = await s3Client.send(
-          new GetObjectCommand({
-            Bucket: env.storage.bucket,
-            Key: row.object_key,
-          })
-        );
-        const buffer = await streamToBuffer(obj.Body);
-        const ext = row.object_key.split('.').pop()?.toLowerCase() || 'jpg';
+        let buffer;
+        if (
+          /^https?:\/\//i.test(row.image_url || '') &&
+          (env.storage.provider === 'cloudinary' || String(row.object_key || '').includes(':'))
+        ) {
+          const res = await fetch(row.image_url);
+          if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${row.image_url}`);
+          buffer = Buffer.from(await res.arrayBuffer());
+        } else {
+          const obj = await s3Client.send(
+            new GetObjectCommand({
+              Bucket: env.storage.bucket,
+              Key: row.object_key,
+            })
+          );
+          buffer = await streamToBuffer(obj.Body);
+        }
+        const urlExtMatch = /\.([a-z0-9]{3,4})(?:\?|$)/i.exec(row.image_url || '');
+        const ext = urlExtMatch?.[1]?.toLowerCase() || row.object_key.split('.').pop()?.toLowerCase() || 'jpg';
         const mimeType =
           ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
 
