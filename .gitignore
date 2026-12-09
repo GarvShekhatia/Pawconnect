@@ -1,0 +1,68 @@
+# Environment & secrets (keep .env.example tracked)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Dependencies
+**/node_modules/
+**/.venv/
+**/venv/
+**/__pycache__/
+*.py[cod]
+
+# Build & bundler outputs
+**/dist/
+**/build/
+frontend/.vite/
+coverage/
+.coverage
+
+# AI model weights, caches & personal test photos
+ai-service/model_weights/*
+!ai-service/model_weights/.gitkeep
+**/model_weights/*
+!**/model_weights/.gitkeep
+*.pt
+*.pth
+*.onnx
+*.safetensors
+**/.cache/
+**/.eval_cache/
+**/.pytest_cache/
+ai-service/custom_pet_photos/*
+!ai-service/custom_pet_photos/README.txt
+
+# Backups, local uploads & database dumps
+backups/
+**/backups/
+uploads/
+**/uploads/
+*.sql
+*.sql.gz
+*.dump
+*.bak
+
+# Logs, crash dumps & JVM/tool replay files
+logs/
+**/logs/
+*.log
+npm-debug.log*
+hs_err_pid*
+replay_pid*
+
+# Personal / local account reports (never commit)
+docs/USERS_AND_ADMINS.md
+
+# OS & IDEs
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+*.iml
+.vscode/

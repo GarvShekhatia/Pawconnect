@@ -1,0 +1,9 @@
+.venv
+__pycache__
+.pytest_cache
+.eval_cache
+.cache
+custom_pet_photos
+model_weights/hub
+model_weights/hf_cache
+tests
