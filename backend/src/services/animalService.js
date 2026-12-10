@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import {
   analyzeImageWithAi,
   detectDuplicatesWithAi,
@@ -10,6 +11,7 @@ import { defaultEmbeddingRepository } from '../repositories/embeddingRepository.
 import { defaultPreferenceRepository } from '../repositories/preferenceRepository.js';
 import { defaultReportRepository } from '../repositories/reportRepository.js';
 import { defaultSavedAnimalRepository } from '../repositories/savedAnimalRepository.js';
+import { scoreDuplicateCandidateLocally } from './duplicateScoring.js';
 import {
   defaultAdopterPreferences,
   RECOMMENDATION_WEIGHTS,
@@ -262,8 +264,10 @@ export function createAnimalService({
             }).catch(() => ({ aiAvailable: false, embedding: null })),
           ]);
 
+          const imageSha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
           uploaded.push({
             ...stored,
+            imageSha256,
             aiSpeciesSuggestion: aiAnalysis.classification?.species ?? null,
             aiConfidence: aiAnalysis.classification?.confidence ?? null,
             qualityAcceptable: aiAnalysis.quality?.is_acceptable ?? null,
@@ -329,6 +333,10 @@ export function createAnimalService({
         return { aiAvailable: true, potentialDuplicates: [] };
       }
 
+      const queryImageSha256 = file?.buffer
+        ? crypto.createHash('sha256').update(file.buffer).digest('hex')
+        : null;
+
       let queryEmbedding = null;
       let queryEmbeddingModel = null;
       let queryEmbeddingVersion = null;
@@ -367,18 +375,22 @@ export function createAnimalService({
         }
       }
 
+      const queryMeta = {
+        name: payload.name || '',
+        species: payload.species || 'UNKNOWN',
+        color: payload.color || 'Unknown',
+        breed: payload.breed || 'Unknown',
+        description: payload.description || '',
+      };
+
       const aiDupRes = await detectDuplicates({
         query_embedding: queryEmbedding,
         query_embedding_model: queryEmbeddingModel,
         query_embedding_version: queryEmbeddingVersion,
-        query_metadata: {
-          species: payload.species || 'UNKNOWN',
-          color: payload.color || 'Unknown',
-          breed: payload.breed || 'Unknown',
-          description: payload.description || '',
-        },
+        query_metadata: queryMeta,
         candidates: candidates.map((c) => ({
           animal_id: c.id,
+          name: c.name || '',
           embedding: c.embedding_vector || null,
           embedding_model: c.embedding_model || null,
           embedding_version: c.embedding_version || null,
@@ -392,32 +404,65 @@ export function createAnimalService({
       });
 
       const byId = new Map(candidates.map((c) => [c.id, c]));
-      let duplicateEntries = [];
+      const mergedByAnimalId = new Map();
 
       if (aiDupRes.aiAvailable) {
-        duplicateEntries = aiDupRes.potentialDuplicates
-          .map((d) => {
-            const c = byId.get(d.animal_id);
-            if (!c) return null;
-            return {
-              animalId: c.id,
-              name: c.name,
-              species: c.species,
-              breed: c.breed,
-              color: c.color,
-              listingType: c.listing_type,
-              areaLabel: c.area_label,
-              distanceMeters: c.distance_meters != null ? Number(c.distance_meters) : null,
-              primaryImageUrl: toPublicMediaUrl(c.primary_image_url || null),
-              createdBy: c.created_by,
-              posterName: c.poster_name,
-              similarityScore: d.similarity_score,
-              visualSimilarity: d.visual_similarity ?? null,
-              reasons: d.reasons || [],
-            };
-          })
-          .filter(Boolean);
+        for (const d of aiDupRes.potentialDuplicates || []) {
+          mergedByAnimalId.set(d.animal_id, d);
+        }
       }
+
+      // Always check exact photo SHA-256 hashes and local name/breed/color/distance fallback
+      // when AI is offline or a stored candidate has no embedding vector.
+      for (const c of candidates) {
+        const localMatch = scoreDuplicateCandidateLocally(queryMeta, c, {
+          queryImageSha256,
+          threshold: 0.45,
+        });
+        if (!localMatch) continue;
+
+        const existing = mergedByAnimalId.get(c.id);
+        const canAddLocally =
+          !aiDupRes.aiAvailable ||
+          localMatch.visual_similarity === 1.0 ||
+          !Array.isArray(c.embedding_vector);
+
+        if (!existing && canAddLocally) {
+          mergedByAnimalId.set(c.id, localMatch);
+        } else if (existing && localMatch.similarity_score > existing.similarity_score) {
+          mergedByAnimalId.set(c.id, {
+            ...existing,
+            similarity_score: localMatch.similarity_score,
+            visual_similarity: existing.visual_similarity ?? localMatch.visual_similarity,
+            reasons: Array.from(new Set([...localMatch.reasons, ...(existing.reasons || [])])),
+          });
+        }
+      }
+
+      const duplicateEntries = Array.from(mergedByAnimalId.values())
+        .sort((a, b) => (b.similarity_score || 0) - (a.similarity_score || 0))
+        .slice(0, 5)
+        .map((d) => {
+          const c = byId.get(d.animal_id);
+          if (!c) return null;
+          return {
+            animalId: c.id,
+            name: c.name,
+            species: c.species,
+            breed: c.breed,
+            color: c.color,
+            listingType: c.listing_type,
+            areaLabel: c.area_label,
+            distanceMeters: c.distance_meters != null ? Number(c.distance_meters) : null,
+            primaryImageUrl: toPublicMediaUrl(c.primary_image_url || null),
+            createdBy: c.created_by,
+            posterName: c.poster_name,
+            similarityScore: d.similarity_score,
+            visualSimilarity: d.visual_similarity ?? null,
+            reasons: d.reasons || [],
+          };
+        })
+        .filter(Boolean);
 
       return {
         aiAvailable: aiDupRes.aiAvailable,

@@ -70,6 +70,57 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+let refreshPromise = null;
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (err) => {
+    const originalRequest = err.config;
+    const status = err.response?.status;
+    const reqUrl = String(originalRequest?.url || '');
+    const isAuthEndpoint =
+      reqUrl.includes('/auth/login') ||
+      reqUrl.includes('/auth/register') ||
+      reqUrl.includes('/auth/refresh');
+
+    if (status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
+      const { refreshToken } = getStoredTokens();
+      if (refreshToken) {
+        originalRequest._retry = true;
+        try {
+          if (!refreshPromise) {
+            refreshPromise = axios
+              .post(
+                `${apiClient.defaults.baseURL}/auth/refresh`,
+                { refreshToken },
+                { timeout: 60000, headers: { 'Content-Type': 'application/json' } }
+              )
+              .then((res) => {
+                setStoredTokens({
+                  accessToken: res.data?.accessToken,
+                  refreshToken: res.data?.refreshToken,
+                });
+                return res.data?.accessToken;
+              })
+              .finally(() => {
+                refreshPromise = null;
+              });
+          }
+          const newAccessToken = await refreshPromise;
+          if (newAccessToken) {
+            originalRequest.headers = originalRequest.headers || {};
+            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+            return apiClient(originalRequest);
+          }
+        } catch {
+          clearStoredTokens();
+        }
+      }
+    }
+    return Promise.reject(err);
+  }
+);
+
 export function extractApiFieldErrors(err) {
   if (axios.isAxiosError(err)) {
     const fe = err.response?.data?.fieldErrors;
@@ -554,6 +605,7 @@ export async function verifyAdminOrganization(orgId, payload) {
 
 // Phase 7 Duplicate Check
 export async function checkDuplicateListings({
+  name,
   species,
   color,
   breed,
@@ -563,6 +615,7 @@ export async function checkDuplicateListings({
   image,
 }) {
   const formData = new FormData();
+  if (name) formData.append('name', name);
   if (species) formData.append('species', species);
   if (color) formData.append('color', color);
   if (breed) formData.append('breed', breed);

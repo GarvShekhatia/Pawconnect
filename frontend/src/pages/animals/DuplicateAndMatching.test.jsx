@@ -40,6 +40,9 @@ describe('Phase 7 Duplicate Warning UI in CreateListingWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: /Next Step/i }));
     fireEvent.click(screen.getByRole('button', { name: /Next Step/i }));
 
+    fireEvent.change(screen.getByLabelText(/Name \(optional/i), {
+      target: { value: 'Brownie' },
+    });
     fireEvent.change(screen.getByLabelText(/Description/i), {
       target: { value: 'Friendly brown dog seen near Central Park Jaipur gate.' },
     });
@@ -49,6 +52,7 @@ describe('Phase 7 Duplicate Warning UI in CreateListingWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: /Next Step/i }));
 
     await waitFor(() => expect(dupSpy).toHaveBeenCalledTimes(1));
+    expect(dupSpy.mock.calls[0][0].name).toBe('Brownie');
     expect(
       await screen.findByText(/This animal may already have been reported nearby/i)
     ).toBeInTheDocument();

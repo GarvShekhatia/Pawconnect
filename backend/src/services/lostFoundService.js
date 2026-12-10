@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { generateEmbeddingWithAi, matchLostFoundWithAi } from '../config/aiClient.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { defaultAnimalRepository } from '../repositories/animalRepository.js';
@@ -277,7 +278,8 @@ export function createLostFoundService({
               mimeType: detected.mime,
             }).catch(() => ({ aiAvailable: false, embedding: null })),
           ]);
-          uploaded.push(stored);
+          const imageSha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
+          uploaded.push({ ...stored, imageSha256 });
           pendingEmbeddings.push(embRes);
         }
         const rows = await animalRepo.addImages(raw.animal_id, uploaded);

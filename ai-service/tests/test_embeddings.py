@@ -216,3 +216,37 @@ def test_compare_embeddings_custom_dir_reports_separate_dataset(tmp_path):
     metrics = _evaluate_dataset(fake_embed, ds)
     assert metrics["gallery_size"] == 2
     assert metrics["recall_at_1"] == 1.0
+
+
+def test_duplicates_scores_name_and_breed_even_without_embeddings():
+    dup_res = client.post(
+        "/ai/duplicates",
+        headers=HEADERS,
+        json={
+            "query_embedding": None,
+            "query_metadata": {
+                "name": "coco",
+                "species": "DOG",
+                "breed": "Golden Retriever",
+                "color": "Unknown",
+                "description": "missing near raja park",
+            },
+            "candidates": [
+                {
+                    "animal_id": "an-coco-1",
+                    "name": "Coco",
+                    "species": "DOG",
+                    "breed": "Golden Retriever",
+                    "color": "Golden",
+                    "description": "golden dog",
+                    "distance_meters": 250,
+                }
+            ],
+            "threshold": 0.45,
+        },
+    )
+    assert dup_res.status_code == 200
+    dups = dup_res.json()["potential_duplicates"]
+    assert len(dups) == 1
+    assert dups[0]["animal_id"] == "an-coco-1"
+    assert any("Same animal name" in r for r in dups[0]["reasons"])

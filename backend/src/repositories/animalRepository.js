@@ -387,17 +387,18 @@ export function createAnimalRepository(db = { query, withTransaction }) {
           hasPrimary = true;
           const res = await client.query(
             `INSERT INTO animal_images (
-               animal_id, object_key, image_url, is_primary,
+               animal_id, object_key, image_url, image_sha256, is_primary,
                ai_species_suggestion, ai_confidence, quality_acceptable, quality_message
              )
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-             RETURNING id, animal_id, object_key, image_url, is_primary,
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             RETURNING id, animal_id, object_key, image_url, image_sha256, is_primary,
                        ai_species_suggestion, ai_confidence, quality_acceptable, quality_message,
                        uploaded_at`,
             [
               animalId,
               item.objectKey,
               item.url,
+              item.imageSha256 ?? null,
               isPrimary,
               item.aiSpeciesSuggestion ?? null,
               item.aiConfidence ?? null,

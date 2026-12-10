@@ -139,6 +139,7 @@ export function CreateListingWizard() {
     setDupChecking(true);
     try {
       const res = await checkDuplicateListings({
+        name: form.name.trim() || undefined,
         species: form.species,
         color: form.color.trim() || 'Unknown',
         breed: form.breed.trim() || 'Unknown',

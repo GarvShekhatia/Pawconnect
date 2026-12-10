@@ -84,6 +84,7 @@ def get_embedding_spec(model_override: str | None = None) -> dict:
 
 
 class MatchMetadata(BaseModel):
+    name: str | None = None
     species: str = "UNKNOWN"
     color: str = "Unknown"
     breed: str = "Unknown"
@@ -94,6 +95,7 @@ class MatchMetadata(BaseModel):
 class MatchCandidate(BaseModel):
     animal_id: str
     report_id: str | None = None
+    name: str | None = None
     embedding: list[float] | None = None
     embedding_model: str | None = None
     embedding_version: str | None = None
@@ -287,6 +289,8 @@ def rank_lost_found_matches(req: MatchRequest) -> dict:
 
 def detect_duplicate_listings(req: DuplicateRequest) -> dict:
     model_info = _validate_same_embedding_model(req)
+    q_name = _norm_str(req.query_metadata.name)
+    q_breed = _norm_str(req.query_metadata.breed)
     q_color = _norm_str(req.query_metadata.color)
     q_desc = req.query_metadata.description or ""
 
@@ -299,6 +303,21 @@ def detect_duplicate_listings(req: DuplicateRequest) -> dict:
         meta_bonus = 0.0
         if req.query_embedding and cand.embedding and vis_sim >= 0.65:
             reasons.append(f"Visual similarity score: {round(vis_sim * 100)}%")
+
+        c_name = _norm_str(cand.name)
+        if q_name and c_name:
+            if q_name == c_name:
+                meta_bonus += 0.35
+                reasons.append(f"Same animal name ({cand.name})")
+            elif len(q_name) >= 3 and len(c_name) >= 3 and (q_name in c_name or c_name in q_name):
+                meta_bonus += 0.2
+                reasons.append(f"Similar animal name ({cand.name})")
+
+        c_breed = _norm_str(cand.breed)
+        if q_breed and q_breed != "unknown" and c_breed and c_breed != "unknown":
+            if q_breed == c_breed or q_breed in c_breed or c_breed in q_breed:
+                meta_bonus += 0.15
+                reasons.append(f"Matching breed ({cand.breed})")
 
         c_color = _norm_str(cand.color)
         if q_color and q_color != "unknown" and c_color and (q_color in c_color or c_color in q_color):

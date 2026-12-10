@@ -79,6 +79,11 @@ export function createEmbeddingRepository(db = { query, withTransaction }) {
              ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography
            )::numeric, 1) AS distance_meters,
            img.image_url AS primary_image_url,
+           ARRAY(
+             SELECT ai_h.image_sha256
+             FROM animal_images ai_h
+             WHERE ai_h.animal_id = a.id AND ai_h.image_sha256 IS NOT NULL
+           ) AS image_hashes,
            emb.embedding_model,
            emb.embedding_version,
            emb.embedding_vector
