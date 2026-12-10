@@ -35,6 +35,7 @@ function createAdminHarness() {
         phone: phone || null,
         role,
         verification_status: verificationStatus,
+        volunteer_status: null,
         is_email_verified: true,
         account_status: 'ACTIVE',
         suspended_reason: null,
@@ -240,7 +241,7 @@ describe('Phase 2C Admin RBAC, Moderation, Audit Logs, and First-Admin Bootstrap
   });
 
   it('allows ADMIN to inspect counts, suspend/unsuspend users, remove listings, resolve reports, and records audit logs', async () => {
-    const { app, animals, reports, seedUser } = createAdminHarness();
+    const { app, users, animals, reports, seedUser } = createAdminHarness();
     const { user: admin, token: adminToken } = seedUser('ADMIN');
     const { user: targetUser, token: targetToken } = seedUser('USER');
 
@@ -320,6 +321,14 @@ describe('Phase 2C Admin RBAC, Moderation, Audit Logs, and First-Admin Bootstrap
       'REPORT_RESOLVE',
       'LISTING_REMOVE',
     ]);
+
+    users.get(targetUser.id).volunteer_status = 'VERIFIED';
+    const listedUsers = await request(app)
+      .get('/api/v1/admin/users')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(listedUsers.status).toBe(200);
+    const foundTarget = listedUsers.body.items.find((u) => u.id === targetUser.id);
+    expect(foundTarget.volunteerStatus).toBe('VERIFIED');
   });
 
   it('bootstraps the first admin idempotently from env config', async () => {

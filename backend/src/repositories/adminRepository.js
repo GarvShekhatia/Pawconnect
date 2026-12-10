@@ -22,15 +22,19 @@ export function createAdminRepository(db = { query, withTransaction }) {
 
       if (role) {
         params.push(role);
-        clauses.push(`role = $${params.length}`);
+        if (role === 'VOLUNTEER') {
+          clauses.push(`(u.role = $${params.length} OR vp.verification_status = 'VERIFIED')`);
+        } else {
+          clauses.push(`u.role = $${params.length}`);
+        }
       }
       if (accountStatus) {
         params.push(accountStatus);
-        clauses.push(`account_status = $${params.length}`);
+        clauses.push(`u.account_status = $${params.length}`);
       }
       if (q) {
         params.push(`%${q}%`);
-        clauses.push(`(full_name ILIKE $${params.length} OR email ILIKE $${params.length})`);
+        clauses.push(`(u.full_name ILIKE $${params.length} OR u.email ILIKE $${params.length})`);
       }
 
       const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -39,17 +43,22 @@ export function createAdminRepository(db = { query, withTransaction }) {
       const offset = (safePage - 1) * safeLimit;
 
       const countRes = await db.query(
-        `SELECT COUNT(*)::int AS total FROM users ${whereSql}`,
+        `SELECT COUNT(*)::int AS total
+         FROM users u
+         LEFT JOIN volunteer_profiles vp ON vp.user_id = u.id
+         ${whereSql}`,
         params
       );
       const total = countRes.rows[0]?.total || 0;
 
       const rowsRes = await db.query(
-        `SELECT id, full_name, email, city, role, verification_status,
-                is_email_verified, account_status, suspended_reason, suspended_at, created_at
-         FROM users
+        `SELECT u.id, u.full_name, u.email, u.city, u.role, u.verification_status,
+                u.is_email_verified, u.account_status, u.suspended_reason, u.suspended_at, u.created_at,
+                vp.verification_status AS volunteer_status
+         FROM users u
+         LEFT JOIN volunteer_profiles vp ON vp.user_id = u.id
          ${whereSql}
-         ORDER BY created_at DESC
+         ORDER BY u.created_at DESC
          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
         [...params, safeLimit, offset]
       );

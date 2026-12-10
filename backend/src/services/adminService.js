@@ -34,6 +34,7 @@ export function createAdminService(
           city: u.city,
           role: u.role,
           verificationStatus: u.verification_status,
+          volunteerStatus: u.volunteer_status || null,
           isEmailVerified: u.is_email_verified,
           accountStatus: u.account_status,
           suspendedReason: u.suspended_reason,

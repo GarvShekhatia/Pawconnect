@@ -91,7 +91,24 @@ export function UsersModerationPage() {
                     <p className="font-semibold text-charcoal">{u.fullName}</p>
                     <p className="text-xs text-stone-500">{u.email}</p>
                   </td>
-                  <td className="px-4 py-3 text-xs font-semibold">{u.role}</td>
+                  <td className="px-4 py-3 text-xs font-semibold">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span>{u.role}</span>
+                      {u.volunteerStatus && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            u.volunteerStatus === 'VERIFIED'
+                              ? 'bg-emerald-50 text-forest-green'
+                              : u.volunteerStatus === 'PENDING'
+                              ? 'bg-amber-50 text-amber-800'
+                              : 'bg-red-50 text-red-700'
+                          }`}
+                        >
+                          Volunteer: {u.volunteerStatus}
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   <td className="px-4 py-3">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${

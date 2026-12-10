@@ -7,7 +7,7 @@ import {
 } from '../../api/client.js';
 
 export function AdminVolunteersPage() {
-  const [statusFilter, setStatusFilter] = useState('PENDING');
+  const [statusFilter, setStatusFilter] = useState('');
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

@@ -253,9 +253,14 @@ export function createVolunteerRepository(db = { query, withTransaction }) {
         await client.query(
           `UPDATE users
            SET verification_status = CASE
-             WHEN $2::varchar IN ('VERIFIED', 'REJECTED') THEN $2::varchar
-             ELSE verification_status
-           END,
+                 WHEN $2::varchar IN ('VERIFIED', 'REJECTED') THEN $2::varchar
+                 ELSE verification_status
+               END,
+               role = CASE
+                 WHEN $2::varchar = 'VERIFIED' AND role = 'USER' THEN 'VOLUNTEER'
+                 WHEN $2::varchar = 'REJECTED' AND role = 'VOLUNTEER' THEN 'USER'
+                 ELSE role
+               END,
                updated_at = NOW()
            WHERE id = $1`,
           [userId, verificationStatus]
